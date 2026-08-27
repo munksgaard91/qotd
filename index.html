@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question of the Day</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --blue:#225581;
+    --blue-dark:#153a58;
+    --amber:#e8734a;
+    --amber-dark:#c85a34;
+    --ink:#12202c;
+    --muted:#5c6b76;
+    --green:#2f9e67;
+    --warn:#c0392b;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:'Inter',system-ui,sans-serif;
+    color:var(--ink);
+    position:relative;
+    overflow-x:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:
+      linear-gradient(160deg, #f4f7f9 0%, #eef2f5 45%, #f7efe9 100%);
+  }
+  /* drifting question-mark pattern */
+  body::before{
+    content:"";
+    position:fixed; inset:-72px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Ctext x='24' y='46' font-family='Arial, sans-serif' font-weight='700' font-size='22' fill='%23225581' opacity='0.11'%3E%3F%3C/text%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 72px 72px;
+    pointer-events:none;
+    z-index:0;
+    will-change: transform;
+    animation: driftBg 32s linear infinite;
+  }
+  @keyframes driftBg{
+    from{ transform: translate(0,0); }
+    to{ transform: translate(72px,72px); }
+  }
+  /* soft color blobs for depth */
+  .blob{
+    position:fixed;
+    border-radius:50%;
+    filter:blur(90px);
+    pointer-events:none;
+    z-index:0;
+  }
+  .blobA{ width:520px; height:520px; top:-160px; left:-160px; background:rgba(34,85,129,0.18);}
+  .blobB{ width:560px; height:560px; bottom:-200px; right:-180px; background:rgba(232,115,74,0.18);}
+
+  .stage{
+    position:relative;
+    z-index:1;
+    width:fit-content;
+    max-width:calc(100vw - 48px);
+    padding:56px 48px;
+    text-align:center;
+    background:rgba(255,255,255,.68);
+    backdrop-filter:blur(16px);
+    -webkit-backdrop-filter:blur(16px);
+    border-radius:32px;
+    border:1px solid rgba(255,255,255,.55);
+    box-shadow:0 30px 80px -40px rgba(18,32,44,.28);
+  }
+
+  h1{
+    font-family:'Montserrat',sans-serif;
+    font-weight:800;
+    font-size:clamp(24px,3.6vw,46px);
+    line-height:1.28;
+    letter-spacing:-.01em;
+    margin:0 auto 64px;
+    max-width:960px;
+  }
+
+  .duelRow{
+    display:grid;
+    grid-template-columns: minmax(190px,1fr) auto minmax(190px,1fr);
+    align-items:center;
+    gap:32px;
+    width:100%;
+    margin-bottom:26px;
+  }
+  .side{min-width:0;}
+  .side.a{text-align:right;}
+  .side.b{text-align:left;}
+  .side .label{
+    font-weight:700;
+    font-size:clamp(18px,2.3vw,29px);
+    line-height:1.3;
+    margin-bottom:10px;
+    overflow-wrap:break-word;
+  }
+  .side.a .label{color:var(--blue-dark);}
+  .side.b .label{color:var(--amber-dark);}
+  .side .pct{
+    font-family:'Montserrat',sans-serif;
+    font-weight:700;
+    font-size:clamp(15px,1.8vw,22px);
+    line-height:1;
+    opacity:.75;
+  }
+  .side .count{
+    font-size:clamp(11px,1vw,13px);
+    color:var(--muted);
+    margin-top:4px;
+    font-weight:600;
+  }
+  .side.a .pct{color:var(--blue);}
+  .side.b .pct{color:var(--amber);}
+
+  .barWrap{position:relative; height:30px; width:clamp(260px,58vw,780px);}
+  .bar{
+    position:absolute; inset:0;
+    display:flex;
+    border-radius:999px;
+    overflow:hidden;
+    background:rgba(255,255,255,.6);
+    box-shadow:inset 0 0 0 1px rgba(18,32,44,.06);
+  }
+  .fillA{background:linear-gradient(90deg,var(--blue-dark),var(--blue)); transition:width .6s cubic-bezier(.4,0,.2,1);}
+  .fillB{background:linear-gradient(90deg,var(--amber),var(--amber-dark)); transition:width .6s cubic-bezier(.4,0,.2,1);}
+  .vsBadge{
+    position:absolute; top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    width:44px; height:44px; border-radius:50%;
+    background:var(--ink); color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Montserrat',sans-serif; font-weight:800; font-size:12px;
+    box-shadow:0 6px 16px rgba(0,0,0,.25);
+    z-index:2;
+    transition:left .6s cubic-bezier(.4,0,.2,1);
+  }
+  @keyframes vsBounce{
+    0%{ transform:translate(-50%,-50%) scale(1); }
+    35%{ transform:translate(-50%,-50%) scale(1.35); }
+    60%{ transform:translate(-50%,-50%) scale(.92); }
+    100%{ transform:translate(-50%,-50%) scale(1); }
+  }
+  .vsBadge.pulse{ animation: vsBounce .7s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes barGlow{
+    0%{ box-shadow:inset 0 0 0 1px rgba(18,32,44,.06), 0 0 0 0 rgba(34,85,129,0), 0 0 0 0 rgba(232,115,74,0); }
+    35%{ box-shadow:inset 0 0 0 1px rgba(18,32,44,.06), 0 0 0 7px rgba(34,85,129,.14), 0 0 0 7px rgba(232,115,74,.14); }
+    100%{ box-shadow:inset 0 0 0 1px rgba(18,32,44,.06), 0 0 0 0 rgba(34,85,129,0), 0 0 0 0 rgba(232,115,74,0); }
+  }
+  .bar.pulse{ animation: barGlow .8s ease-out; }
+  .side .pct.bump{ animation: pctBump .35s ease-out; }
+  @keyframes pctBump{
+    0%{ transform:scale(1); }
+    40%{ transform:scale(1.14); }
+    100%{ transform:scale(1); }
+  }
+  .turnout{
+    text-align:center;
+    font-size:13px;
+    color:var(--muted);
+    margin-bottom:56px;
+  }
+  .turnout b{color:var(--ink);}
+
+  .ctaBtn{
+    border:1.5px solid rgba(18,32,44,.35);
+    background:transparent;
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:15px;
+    padding:13px 26px;
+    border-radius:999px;
+    cursor:pointer;
+    box-shadow:none;
+    transition:background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease;
+  }
+  @keyframes ctaPulse{
+    0%,100%{ transform:scale(1); }
+    50%{ transform:scale(1.035); }
+  }
+  .ctaBtn:hover{
+    background:var(--ink);
+    color:#fff;
+    border-color:var(--ink);
+    animation: ctaPulse 1.1s ease-in-out infinite;
+  }
+  .ctaBtn:active{transform:scale(.97); animation:none;}
+  .ctaBtn .pencil{
+    display:inline-block;
+    transform-origin:70% 70%;
+  }
+  @keyframes pencilWiggle{
+    0%,100%{ transform:rotate(0deg); }
+    20%{ transform:rotate(-14deg); }
+    40%{ transform:rotate(10deg); }
+    60%{ transform:rotate(-8deg); }
+    80%{ transform:rotate(5deg); }
+  }
+  .ctaBtn:hover .pencil{
+    animation: pencilWiggle 1.1s ease-in-out infinite;
+  }
+
+  /* ---------- Voting overlay ---------- */
+  .overlay{
+    position:fixed; inset:0;
+    z-index:50;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    background:
+      radial-gradient(1200px 700px at 20% 10%, rgba(34,85,129,.16), transparent 60%),
+      radial-gradient(1200px 700px at 85% 95%, rgba(232,115,74,.16), transparent 60%),
+      rgba(238,242,245,.97);
+    backdrop-filter: blur(6px);
+  }
+  .overlay.open{display:flex;}
+  .flowWrap{
+    width:100%;
+    max-width:520px;
+    text-align:center;
+    position:relative;
+  }
+  .fortryd{
+    position:absolute;
+    top:-52px; left:50%;
+    transform:translateX(-50%);
+    background:none; border:none;
+    color:var(--muted);
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .fortryd:hover{color:var(--ink);}
+
+  .stepLabel{
+    font-size:13px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--muted);
+    margin-bottom:16px;
+  }
+
+  .choiceGrid{
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:12px;
+    margin-bottom:8px;
+  }
+  .choiceCard{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    text-align:center;
+    padding:18px 20px;
+    border-radius:16px;
+    border:2px solid rgba(18,32,44,.08);
+    background:#fff;
+    cursor:pointer;
+    font-family:'Inter',sans-serif;
+    font-size:17px;
+    font-weight:600;
+    color:var(--ink);
+    transition:all .15s ease;
+  }
+  .choiceCard .tag{
+    flex-shrink:0;
+    width:34px; height:34px;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Montserrat',sans-serif;
+    font-weight:800; font-size:14px;
+    color:#fff;
+  }
+  .choiceCard.a .tag{background:var(--blue);}
+  .choiceCard.b .tag{background:var(--amber);}
+  .choiceCard:hover{border-color:rgba(18,32,44,.2);}
+  .choiceCard.active.a{border-color:var(--blue); background:#eaf1f6;}
+  .choiceCard.active.b{border-color:var(--amber); background:#fdeee7;}
+  .choiceCard.dimmed{opacity:.45;}
+
+  .revealSection{
+    margin-top:26px;
+    max-height:0;
+    overflow:visible;
+    opacity:0;
+    transform:translateY(6px);
+    transition:opacity .35s ease, transform .35s ease;
+  }
+  .revealSection.show{
+    opacity:1;
+    transform:translateY(0);
+  }
+
+  .dropdownWrap{position:relative; text-align:center;}
+  .ddTrigger{
+    width:100%;
+    display:flex; align-items:center; justify-content:center;
+    gap:10px;
+    background:#fff;
+    border:2px solid rgba(18,32,44,.1);
+    border-radius:14px;
+    padding:15px 18px;
+    font-family:'Inter',sans-serif;
+    font-size:16px;
+    font-weight:600;
+    color:var(--ink);
+    cursor:pointer;
+  }
+  .ddTrigger .arrow{color:var(--muted); font-size:13px;}
+  .ddPanel{
+    display:none;
+    position:absolute;
+    top:calc(100% + 8px);
+    left:0; right:0;
+    background:#fff;
+    border-radius:14px;
+    box-shadow:0 20px 44px -16px rgba(18,32,44,.35);
+    padding:8px;
+    max-height:280px;
+    overflow-y:auto;
+    z-index:5;
+  }
+  .ddPanel.open{display:block;}
+  .ddItem{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 14px;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:600;
+    font-size:15px;
+    color:var(--ink);
+  }
+  .ddItem:hover{background:#f2f4f6;}
+  .ddItem.voted{color:#a7b0b6;}
+  .ddItem.voted .badge{
+    font-size:11px; font-weight:700;
+    background:#f2f4f6; color:#9aa4aa;
+    padding:3px 8px; border-radius:999px;
+  }
+
+  .stemBtn{
+    margin-top:26px;
+    width:100%;
+    border:none;
+    border-radius:16px;
+    padding:20px;
+    font-family:'Montserrat',sans-serif;
+    font-weight:900;
+    font-size:22px;
+    letter-spacing:.03em;
+    color:#fff;
+    background:linear-gradient(90deg,var(--blue),var(--amber));
+    cursor:pointer;
+    box-shadow:0 16px 34px -14px rgba(18,32,44,.5);
+    transition:transform .12s ease, filter .15s ease;
+  }
+  .stemBtn:hover{filter:brightness(1.08);}
+  .stemBtn:active{transform:scale(.98);}
+
+  /* Confirm modal */
+  .confirmOverlay{
+    position:fixed; inset:0;
+    z-index:60;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    background:rgba(18,32,44,.55);
+    padding:20px;
+  }
+  .confirmOverlay.open{display:flex;}
+  .confirmBox{
+    background:#fff;
+    border-radius:18px;
+    padding:28px;
+    max-width:380px;
+    width:100%;
+    text-align:center;
+  }
+  .confirmBox h3{
+    font-family:'Montserrat',sans-serif;
+    font-size:19px;
+    margin:0 0 10px;
+  }
+  .confirmBox p{
+    font-size:14px;
+    color:var(--muted);
+    margin:0 0 22px;
+    line-height:1.5;
+  }
+  .confirmActions{display:flex; gap:10px;}
+  .confirmActions button{
+    flex:1;
+    border:none;
+    border-radius:10px;
+    padding:13px;
+    font-weight:700;
+    font-size:14px;
+    cursor:pointer;
+    font-family:'Inter',sans-serif;
+  }
+  .btnGhost{background:#f2f4f6; color:var(--ink);}
+  .btnWarn{background:var(--warn); color:#fff;}
+
+  /* Admin */
+  .gear{
+    position:fixed;
+    right:20px;
+    bottom:18px;
+    width:38px; height:38px;
+    border-radius:50%;
+    border:none;
+    background:rgba(18,32,44,.05);
+    color:var(--ink);
+    opacity:.35;
+    cursor:pointer;
+    font-size:17px;
+    transition:opacity .2s ease, background .2s ease;
+    z-index:40;
+  }
+  .gear:hover{opacity:1; background:rgba(18,32,44,.08);}
+  .adminOverlay{
+    position:fixed; inset:0;
+    background:rgba(18,32,44,.55);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    z-index:70;
+  }
+  .adminOverlay.open{display:flex;}
+  .modal{
+    background:#fff;
+    border-radius:18px;
+    padding:28px;
+    width:100%;
+    max-width:440px;
+  }
+  .modal h2{font-family:'Montserrat',sans-serif; font-size:18px; margin:0 0 18px;}
+  .field{margin-bottom:14px; text-align:left;}
+  .field label{display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:5px; text-transform:uppercase; letter-spacing:.05em;}
+  .field textarea, .field input{
+    width:100%;
+    border:1.5px solid #dfe5e9;
+    border-radius:10px;
+    padding:10px 12px;
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    resize:vertical;
+  }
+  .field textarea:focus, .field input:focus{outline:none; border-color:var(--blue);}
+  .modalActions{display:flex; gap:10px; margin-top:20px;}
+  .modalActions button{
+    flex:1;
+    border:none;
+    border-radius:10px;
+    padding:12px;
+    font-weight:700;
+    cursor:pointer;
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+  }
+  .btnPrimary{background:var(--ink); color:#fff;}
+  .savedNote{font-size:12px; color:var(--green); font-weight:600; margin-top:10px; text-align:center; min-height:16px;}
+
+  @media (min-width:560px){
+    .choiceGrid{flex-direction:row;}
+  }
+  @media (max-width:560px){
+    .duelRow{grid-template-columns:1fr; gap:18px;}
+    .side.b{text-align:center;}
+    .side.a{text-align:center;}
+    .barWrap{width:100%; justify-self:center;}
+    .stage{padding:36px 22px; border-radius:24px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blobA"></div>
+<div class="blob blobB"></div>
+
+<div class="stage">
+  <h1 id="questionText">Indlæser…</h1>
+
+  <div class="duelRow">
+    <div class="side a">
+      <div class="label" id="labelA"></div>
+      <div class="pct" id="pctA">50%</div>
+      <div class="count" id="countA"></div>
+    </div>
+
+    <div class="barWrap">
+      <div class="bar">
+        <div class="fillA" id="fillA" style="width:50%"></div>
+        <div class="fillB" id="fillB" style="width:50%"></div>
+      </div>
+      <div class="vsBadge" id="vsBadge">VS</div>
+    </div>
+
+    <div class="side b">
+      <div class="label" id="labelB"></div>
+      <div class="pct" id="pctB">50%</div>
+      <div class="count" id="countB"></div>
+    </div>
+  </div>
+
+  <div class="turnout" id="turnout"></div>
+
+  <button class="ctaBtn" id="openFlow">Klar til at sætte dit kryds? <span class="pencil">✏️</span></button>
+</div>
+
+<button class="gear" id="gearBtn" title="Admin">⚙</button>
+
+<!-- Voting flow overlay -->
+<div class="overlay" id="overlay">
+  <div class="flowWrap">
+    <button class="fortryd" id="fortrydBtn">‹ Fortryd</button>
+
+    <div class="stepLabel">Vælg dit svar</div>
+    <div class="choiceGrid">
+      <div class="choiceCard a" id="cardA">
+        <span class="tag">A</span>
+        <span id="cardALabel"></span>
+      </div>
+      <div class="choiceCard b" id="cardB">
+        <span class="tag">B</span>
+        <span id="cardBLabel"></span>
+      </div>
+    </div>
+
+    <div class="revealSection" id="reveal">
+      <div class="stepLabel">Vælg dit navn</div>
+      <div class="dropdownWrap">
+        <button class="ddTrigger" id="ddTrigger">
+          <span id="ddTriggerLabel">Vælg navn</span>
+          <span class="arrow">▾</span>
+        </button>
+        <div class="ddPanel" id="ddPanel"></div>
+      </div>
+
+      <button class="stemBtn" id="stemBtn" style="display:none;">STEM!</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm overwrite modal -->
+<div class="confirmOverlay" id="confirmOverlay">
+  <div class="confirmBox">
+    <h3 id="confirmTitle">Er du sikker?</h3>
+    <p id="confirmText"></p>
+    <div class="confirmActions">
+      <button class="btnGhost" id="confirmCancel">Annuller</button>
+      <button class="btnWarn" id="confirmOk">Ja, det er mig</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin overlay -->
+<div class="adminOverlay" id="adminOverlay">
+  <div class="modal">
+    <h2>Nyt spørgsmål</h2>
+    <div class="field">
+      <label>Spørgsmål</label>
+      <textarea id="inQuestion" rows="2"></textarea>
+    </div>
+    <div class="field">
+      <label>Svar A</label>
+      <input id="inA" type="text">
+    </div>
+    <div class="field">
+      <label>Svar B</label>
+      <input id="inB" type="text">
+    </div>
+    <div class="modalActions">
+      <button class="btnGhost" id="closeAdmin">Luk</button>
+      <button class="btnPrimary" id="saveAdmin">Gem og nulstil stemmer</button>
+    </div>
+    <div class="savedNote" id="savedNote"></div>
+  </div>
+</div>
+
+<script>
+const NAMES = ["RMU","MVI","DSI","JST","JFR","CBO","CTO","MNO","TSC","ESI","MGO","RHE","SMA","NDA"];
+
+// Udfyld med din Apps Script Web App-URL efter deployment (slutter på /exec)
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyI3A1uaSy9rcfrECVOXNZ2fi6W4qnh8crXhAkh2MDvqAgTChAPVlv6bOOAuJwvhxn_bQ/exec";
+
+const DEFAULT_CURRENT = { question: "Skal vi holde julefrokost i byen eller på kontoret i år?", optionA: "I byen", optionB: "På kontoret" };
+
+let state = { current: DEFAULT_CURRENT, votes: {} };
+let flow = { choice: null, name: null };
+let lastPctA = null, lastPctB = null;
+
+function animateNumber(el, from, to, duration){
+  duration = duration || 600;
+  if(from === to){ el.textContent = to + "%"; return; }
+  const start = performance.now();
+  function step(now){
+    const progress = Math.min((now - start) / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const val = Math.round(from + (to - from) * eased);
+    el.textContent = val + "%";
+    if(progress < 1) requestAnimationFrame(step);
+    else el.textContent = to + "%";
+  }
+  requestAnimationFrame(step);
+}
+
+function triggerPulse(){
+  const bar = document.querySelector(".bar");
+  const vsBadge = document.querySelector(".vsBadge");
+  const pctEls = [document.getElementById("pctA"), document.getElementById("pctB")];
+  [bar, vsBadge, ...pctEls].forEach(el => {
+    el.classList.remove("pulse","bump");
+  });
+  void bar.offsetWidth;
+  bar.classList.add("pulse");
+  vsBadge.classList.add("pulse");
+  pctEls.forEach(el => el.classList.add("bump"));
+  setTimeout(() => {
+    bar.classList.remove("pulse");
+    vsBadge.classList.remove("pulse");
+    pctEls.forEach(el => el.classList.remove("bump"));
+  }, 800);
+}
+
+// POST uden custom Content-Type header for at undgå CORS-preflight,
+// som Apps Script Web Apps ikke håndterer.
+async function postAction(payload){
+  try{
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  }catch(e){
+    return null;
+  }
+}
+
+async function loadAll(){
+  try{
+    const res = await fetch(APPS_SCRIPT_URL);
+    const data = await res.json();
+    state.current = data.current || DEFAULT_CURRENT;
+    state.votes = data.votes || {};
+  }catch(e){
+    // Behold seneste kendte state hvis kaldet fejler (fx midlertidigt offline)
+  }
+}
+
+function render(){
+  document.getElementById("questionText").textContent = state.current.question;
+  document.getElementById("labelA").textContent = state.current.optionA;
+  document.getElementById("labelB").textContent = state.current.optionB;
+  document.getElementById("cardALabel").textContent = state.current.optionA;
+  document.getElementById("cardBLabel").textContent = state.current.optionB;
+
+  const entries = Object.entries(state.votes);
+  const total = entries.length;
+  const countA = entries.filter(([,v]) => v === "A").length;
+  const pctA = total ? Math.round((countA/total)*100) : 50;
+  const pctB = total ? 100 - pctA : 50;
+
+  const pctAEl = document.getElementById("pctA");
+  const pctBEl = document.getElementById("pctB");
+
+  if(total === 0){
+    pctAEl.textContent = "50%";
+    pctBEl.textContent = "50%";
+    lastPctA = null;
+    lastPctB = null;
+  }else{
+    const changed = lastPctA !== null && (pctA !== lastPctA || pctB !== lastPctB);
+    animateNumber(pctAEl, lastPctA === null ? pctA : lastPctA, pctA);
+    animateNumber(pctBEl, lastPctB === null ? pctB : lastPctB, pctB);
+    if(changed) triggerPulse();
+    lastPctA = pctA;
+    lastPctB = pctB;
+  }
+
+  document.getElementById("fillA").style.width = pctA + "%";
+  document.getElementById("fillB").style.width = pctB + "%";
+  document.getElementById("vsBadge").style.left = `clamp(22px, ${pctA}%, calc(100% - 22px))`;
+  document.getElementById("turnout").innerHTML = `<b>${total}</b> af <b>${NAMES.length}</b> har stemt`;
+
+  const countB = total - countA;
+  document.getElementById("countA").textContent = countA + (countA === 1 ? " stemme" : " stemmer");
+  document.getElementById("countB").textContent = countB + (countB === 1 ? " stemme" : " stemmer");
+}
+
+// ---------- Voting flow ----------
+const overlay = document.getElementById("overlay");
+const reveal = document.getElementById("reveal");
+const ddPanel = document.getElementById("ddPanel");
+const ddTriggerLabel = document.getElementById("ddTriggerLabel");
+const stemBtn = document.getElementById("stemBtn");
+
+async function openFlow(){
+  flow = { choice: null, name: null };
+  document.getElementById("cardA").classList.remove("active","dimmed");
+  document.getElementById("cardB").classList.remove("active","dimmed");
+  reveal.classList.remove("show");
+  ddPanel.classList.remove("open");
+  ddTriggerLabel.textContent = "Vælg navn";
+  stemBtn.style.display = "none";
+  document.querySelector(".choiceGrid").style.display = "flex";
+  document.getElementById("fortrydBtn").style.display = "block";
+  overlay.classList.add("open");
+  document.body.style.overflow = "hidden";
+  await loadAll();
+}
+function closeFlow(){
+  overlay.classList.remove("open");
+  document.body.style.overflow = "";
+}
+document.getElementById("openFlow").onclick = openFlow;
+document.getElementById("fortrydBtn").onclick = closeFlow;
+
+async function selectChoice(c){
+  flow.choice = c;
+  const cardA = document.getElementById("cardA");
+  const cardB = document.getElementById("cardB");
+  cardA.classList.toggle("active", c==="A");
+  cardA.classList.toggle("dimmed", c!=="A");
+  cardB.classList.toggle("active", c==="B");
+  cardB.classList.toggle("dimmed", c!=="B");
+  await loadAll();
+  buildDropdown();
+  reveal.classList.add("show");
+}
+document.getElementById("cardA").onclick = () => selectChoice("A");
+document.getElementById("cardB").onclick = () => selectChoice("B");
+
+function buildDropdown(){
+  const unvoted = NAMES.filter(n => !state.votes[n]);
+  const voted = NAMES.filter(n => state.votes[n]);
+  const ordered = unvoted.concat(voted);
+
+  ddPanel.innerHTML = "";
+  ordered.forEach(name => {
+    const isVoted = !!state.votes[name];
+    const item = document.createElement("div");
+    item.className = "ddItem" + (isVoted ? " voted" : "");
+    item.innerHTML = `<span>${name}</span>` + (isVoted ? '<span class="badge">stemt</span>' : "");
+    item.onclick = () => onPickName(name, isVoted);
+    ddPanel.appendChild(item);
+  });
+}
+
+document.getElementById("ddTrigger").onclick = () => {
+  ddPanel.classList.toggle("open");
+};
+
+function onPickName(name, isVoted){
+  if(isVoted){
+    showConfirm(name);
+  }else{
+    commitName(name);
+  }
+}
+function commitName(name){
+  flow.name = name;
+  ddTriggerLabel.textContent = name;
+  ddPanel.classList.remove("open");
+  stemBtn.style.display = "block";
+}
+
+// Confirm overwrite modal
+const confirmOverlay = document.getElementById("confirmOverlay");
+let pendingName = null;
+function showConfirm(name){
+  pendingName = name;
+  document.getElementById("confirmText").textContent =
+    `Du er ved at overskrive ${name}'s eksisterende stemme.`;
+  confirmOverlay.classList.add("open");
+}
+document.getElementById("confirmCancel").onclick = () => {
+  pendingName = null;
+  confirmOverlay.classList.remove("open");
+};
+document.getElementById("confirmOk").onclick = () => {
+  confirmOverlay.classList.remove("open");
+  if(pendingName){ commitName(pendingName); pendingName = null; }
+};
+
+// Submit vote
+stemBtn.onclick = async () => {
+  if(!flow.choice || !flow.name) return;
+  const name = flow.name, choice = flow.choice;
+
+  const result = await postAction({ action: "vote", name: name, choice: choice });
+  if(result && result.votes){
+    state.votes = result.votes;
+  }else{
+    await loadAll(); // fallback: genindlæs hvis kaldet fejlede/timed out
+  }
+
+  closeFlow();
+  render();
+};
+
+// ---------- Admin ----------
+const adminOverlay = document.getElementById("adminOverlay");
+document.getElementById("gearBtn").onclick = () => {
+  document.getElementById("inQuestion").value = state.current.question;
+  document.getElementById("inA").value = state.current.optionA;
+  document.getElementById("inB").value = state.current.optionB;
+  document.getElementById("savedNote").textContent = "";
+  adminOverlay.classList.add("open");
+};
+document.getElementById("closeAdmin").onclick = () => adminOverlay.classList.remove("open");
+document.getElementById("saveAdmin").onclick = async () => {
+  const q = document.getElementById("inQuestion").value.trim();
+  const a = document.getElementById("inA").value.trim();
+  const b = document.getElementById("inB").value.trim();
+  if(!q || !a || !b){
+    document.getElementById("savedNote").style.color = "#c0392b";
+    document.getElementById("savedNote").textContent = "Udfyld alle tre felter.";
+    return;
+  }
+  const total = Object.keys(state.votes).length;
+  if(total > 0 && !window.confirm(`Dette sletter ${total} eksisterende ${total===1?"stemme":"stemmer"}. Er du sikker?`)){
+    return;
+  }
+  const newCurrent = { question: q, optionA: a, optionB: b };
+  const result = await postAction({ action: "setQuestion", question: q, optionA: a, optionB: b });
+  if(!result || !result.ok){
+    document.getElementById("savedNote").style.color = "#c0392b";
+    document.getElementById("savedNote").textContent = "Kunne ikke gemme, prøv igen.";
+    return;
+  }
+  state.current = newCurrent;
+  state.votes = {};
+  document.getElementById("savedNote").style.color = "#2f9e67";
+  document.getElementById("savedNote").textContent = "Gemt! Nyt spørgsmål er live.";
+  render();
+  setTimeout(() => adminOverlay.classList.remove("open"), 900);
+};
+
+// ---------- Init + polling ----------
+(async function init(){
+  await loadAll();
+  render();
+  setInterval(async () => {
+    await loadAll();
+    render();
+  }, 3000);
+})();
+</script>
+
+</body>
+</html>
