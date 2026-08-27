@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Question of the Day</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23225581'/%3E%3Ctext x='32' y='46' font-family='Arial, sans-serif' font-weight='800' font-size='38' fill='white' text-anchor='middle'%3E%3F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -598,7 +599,7 @@ const NAMES = ["RMU","MVI","DSI","JST","JFR","CBO","CTO","MNO","TSC","ESI","MGO"
 // Udfyld med din Apps Script Web App-URL efter deployment (slutter på /exec)
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyI3A1uaSy9rcfrECVOXNZ2fi6W4qnh8crXhAkh2MDvqAgTChAPVlv6bOOAuJwvhxn_bQ/exec";
 
-const DEFAULT_CURRENT = { question: "Skal vi holde julefrokost i byen eller på kontoret i år?", optionA: "I byen", optionB: "På kontoret" };
+const DEFAULT_CURRENT = { question: "Spørgsmål?", optionA: "A", optionB: "B" };
 
 let state = { current: DEFAULT_CURRENT, votes: {} };
 let flow = { choice: null, name: null };
@@ -730,7 +731,7 @@ function closeFlow(){
 document.getElementById("openFlow").onclick = openFlow;
 document.getElementById("fortrydBtn").onclick = closeFlow;
 
-async function selectChoice(c){
+function selectChoice(c){
   flow.choice = c;
   const cardA = document.getElementById("cardA");
   const cardB = document.getElementById("cardB");
@@ -738,9 +739,12 @@ async function selectChoice(c){
   cardA.classList.toggle("dimmed", c!=="A");
   cardB.classList.toggle("active", c==="B");
   cardB.classList.toggle("dimmed", c!=="B");
-  await loadAll();
   buildDropdown();
   reveal.classList.add("show");
+  // Opdater listen i baggrunden uden at blokere visningen
+  loadAll().then(() => {
+    if(ddPanel.classList.contains("open")) buildDropdown();
+  });
 }
 document.getElementById("cardA").onclick = () => selectChoice("A");
 document.getElementById("cardB").onclick = () => selectChoice("B");
@@ -798,19 +802,22 @@ document.getElementById("confirmOk").onclick = () => {
 };
 
 // Submit vote
-stemBtn.onclick = async () => {
+stemBtn.onclick = () => {
   if(!flow.choice || !flow.name) return;
   const name = flow.name, choice = flow.choice;
 
-  const result = await postAction({ action: "vote", name: name, choice: choice });
-  if(result && result.votes){
-    state.votes = result.votes;
-  }else{
-    await loadAll(); // fallback: genindlæs hvis kaldet fejlede/timed out
-  }
-
+  // Optimistisk opdatering: vis resultatet med det samme
+  const fresh = { ...state.votes };
+  fresh[name] = choice;
+  state.votes = fresh;
   closeFlow();
   render();
+
+  // Send til Apps Script i baggrunden; næste polling retter automatisk op,
+  // hvis kaldet mod forventning skulle fejle
+  postAction({ action: "vote", name: name, choice: choice }).then(result => {
+    if(result && result.votes) state.votes = result.votes;
+  });
 };
 
 // ---------- Admin ----------
